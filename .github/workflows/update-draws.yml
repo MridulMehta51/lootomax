@@ -40,6 +40,15 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Check the files are in place
+        run: |
+          for f in draws.csv scripts/update_draws.py; do
+            if [ ! -f "$f" ]; then
+              echo "::error::$f is missing from the repository. Add it as described in the setup guide (Part 4, step 1), then run this again."
+              exit 1
+            fi
+          done
+
       - name: Work out the mode
         id: mode
         run: |
