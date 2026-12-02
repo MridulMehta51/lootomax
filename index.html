@@ -116,7 +116,7 @@ select:focus-visible{outline:3px solid var(--focus); outline-offset:2px;}
 <body style="--w:34rem">
 <noscript><p style="padding:1rem">This page needs JavaScript to check lines.</p></noscript>
 <a class="skip" href="#main">Skip to the content</a>
-<header class="site-header"><div class="site-bar"><a class="brand" href="index.html" aria-label="Lotto Max Checker, home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="8"/><circle cx="9" cy="10" r="2.4"/><circle cx="16" cy="10" r="2.4"/><circle cx="23" cy="10" r="2.4"/><circle cx="9" cy="17" r="2.4"/><circle cx="16" cy="17" r="2.4"/><circle cx="23" cy="17" r="2.4"/><circle cx="16" cy="24" r="2.4"/></svg><span>Lotto Max Checker</span></a><nav aria-label="Main"><a href="index.html" aria-current="page">Checker</a><a href="stats.html">Statistics</a><a href="about.html">About</a></nav></div></header>
+<header class="site-header"><div class="site-bar"><a class="brand" href="index.html" aria-label="Lotto Max Checker, home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="8"/><circle cx="9" cy="10" r="2.4"/><circle cx="16" cy="10" r="2.4"/><circle cx="23" cy="10" r="2.4"/><circle cx="9" cy="17" r="2.4"/><circle cx="16" cy="17" r="2.4"/><circle cx="23" cy="17" r="2.4"/><circle cx="16" cy="24" r="2.4"/></svg><span>Lotto Max Checker</span></a><nav aria-label="Main"><a href="index.html" aria-current="page">Checker</a><a href="stats.html">Statistics</a><a href="lab.html">Lab</a><a href="about.html">About</a></nav></div></header>
 <main id="main">
   <h1>Has this line won before?</h1>
   <p class="lede">Tap seven numbers from 1 to 52. We compare your line with every Lotto Max main draw on file.</p>
@@ -191,7 +191,7 @@ select:focus-visible{outline:3px solid var(--focus); outline-offset:2px;}
   </div>
 </main>
 <footer class="site-footer"><div class="inner">
-  <ul class="links"><li><a href="index.html">Checker</a></li><li><a href="stats.html">Statistics</a></li><li><a href="about.html">About and data</a></li><li><a href="https://www.olg.ca/en/lottery/winning-numbers-results.html" target="_blank" rel="noopener">Official results (OLG)</a></li><li><a href="https://www.wclc.com/display-on/display-on-downloads/lotto-max-since-inception.htm" target="_blank" rel="noopener">WCLC history</a></li></ul>
+  <ul class="links"><li><a href="index.html">Checker</a></li><li><a href="stats.html">Statistics</a></li><li><a href="lab.html">Lab</a></li><li><a href="about.html">About and data</a></li><li><a href="https://www.olg.ca/en/lottery/winning-numbers-results.html" target="_blank" rel="noopener">Official results (OLG)</a></li><li><a href="https://www.wclc.com/display-on/display-on-downloads/lotto-max-since-inception.htm" target="_blank" rel="noopener">WCLC history</a></li></ul>
   <p><strong>Independent tool.</strong> Not affiliated with or endorsed by OLG, WCLC, BCLC, Atlantic Lottery, Loto-Québec or the Interprovincial Lottery Corporation. Official results always prevail; confirm any ticket with a retailer or the official app.</p>
   <p><strong>Play responsibly.</strong> Lotteries are games of chance, and every line has the same odds. Only spend what you’re comfortable losing. In Ontario, free help is available from <a href="https://www.connexontario.ca" target="_blank" rel="noopener">ConnexOntario</a> (1-866-531-2600) and tips are at <a href="https://www.playsmart.ca" target="_blank" rel="noopener">PlaySmart</a>.</p>
 </div></footer>
@@ -376,7 +376,7 @@ function render(arr){
     const lim=a.since===POOL_52_FROM?'51 and 52 have only been in play since April 14, 2026':'50 has only been in play since May 14, 2019';
     html+='<p>Your line includes '+a.mx+'. '+lim+', so only '+a.eligible+' of '+DRAWS.length.toLocaleString('en-CA')+' draws could have matched it.</p>';
   }
-  html+='</div>';
+  html+='<p><a href="lab.html#'+a.line.join('-')+'">Replay this line in the Lab</a></p></div>';
   r.innerHTML=html;
 }
 $('clear').addEventListener('click',()=>{selected.clear(); refresh();});
