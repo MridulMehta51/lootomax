@@ -33,6 +33,7 @@ SOURCES = {
     'lottoresultstoday': 'https://lottoresultstoday.com/lotto-max/past-results',
     'lottonumbers': 'https://ca.lottonumbers.com/lotto-max/past-numbers',
     'lotteryguru': 'https://lotteryguru.com/canada-lottery-results/ca-lotto-max/ca-lotto-max-results-history',
+    'lotteryextreme': 'https://www.lotteryextreme.com/canada/lottomax-results',
 }
 OFFICIAL_URL = 'https://www.wclc.com/recent-winning-numbers.htm'
 
