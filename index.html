@@ -112,6 +112,10 @@ section.add h2{font-size:1.25rem; margin:0 0 .25rem;}
 .refresh span{color:var(--muted); font-size:.97rem;}
 .refresh .btn{flex:none;}
 #refreshStatus{margin:-.25rem 0 1rem;}
+.connline{margin:-.4rem 0 1rem; font-size:.95rem; color:var(--muted);}
+.linkbtn{appearance:none; background:none; border:0; padding:.35rem 0; font:inherit; font-weight:700; color:var(--ink); text-decoration:underline; cursor:pointer;}
+.linkbtn:focus-visible{outline:3px solid var(--focus); outline-offset:2px;}
+#connMsg{margin:.6rem 0 0; font-weight:700;}
 #refreshStatus .verdict{padding:.7rem .9rem;}
 #refreshStatus h3{margin:0 0 .2rem; font-size:1.05rem;}
 #refreshStatus a{color:inherit; font-weight:700;}
@@ -154,6 +158,7 @@ footer p{margin:.4rem 0 0;}
     <span id="latestTop">Loading the draw history…</span>
     <button class="btn" id="refreshBtn" type="button">Refresh draws</button>
   </div>
+  <p class="connline"><span id="connLineText"></span> <button type="button" class="linkbtn" id="openConnect">Connect GitHub</button></p>
   <div id="refreshStatus" aria-live="polite"></div>
 
   <div class="slip">
@@ -219,8 +224,10 @@ footer p{margin:.4rem 0 0;}
         <li>Click <b>Generate token</b>, copy it, and paste it below.</li>
       </ol>
       <div class="field"><label for="connRepo">Repository (owner/name)</label><input id="connRepo" type="text" autocomplete="off" spellcheck="false" placeholder="yourname/lotto-checker"></div>
-      <div class="field"><label for="connToken">Token</label><input id="connToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></div>
+      <div class="field"><label for="connToken">Paste your token here</label><input id="connToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></div>
       <div class="actions"><button class="btn primary" id="connSave" type="button">Save on this device</button><button class="btn" id="connRemove" type="button">Remove token</button></div>
+      <p id="connMsg" role="status" aria-live="polite"></p>
+      <p class="hint">The Refresh draws button at the top and the Add draw button below both use whatever token is saved here. Use the same web address and browser each time, because the token is saved per address and per browser (a private window forgets it).</p>
       <label class="opt"><input type="checkbox" id="refreshOfficial"><span>When refreshing, only add a draw if the official WCLC page also shows it</span></label>
       <p class="hint">The token is stored only in this browser on this device. Anyone who has it can change files in that one repository, so keep it private and don’t paste it anywhere else.</p>
     </details>
@@ -502,19 +509,39 @@ function getRepo(){return LS.get('lm_repo')||detectRepo();}
 function localToday(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
 $('addDate').max=localToday();
 let forceAdd=false;
+function openConnectPanel(){
+  const d=$('connect'); d.open=true; d.scrollIntoView({behavior:'smooth',block:'start'});
+  try{ $('connToken').focus({preventScroll:true}); }catch(e){}
+}
 function updateConn(){
-  const repo=getRepo(), tok=LS.get('lm_token');
+  const repo=getRepo(), tok=LS.get('lm_token'), on=!!(tok&&repo);
   $('connRepo').value=repo;
-  $('connStatus').textContent=tok&&repo?('Connected: this device can add draws to '+repo+'.'):'Not connected yet. You can still use “Copy line for GitHub” without a token.';
+  $('connStatus').textContent=on?('Connected: this device can add draws to '+repo+'.'):'Not connected yet. You can still use “Copy line for GitHub” without a token.';
+  $('connLineText').textContent=on?('GitHub is connected on this device ('+repo+').'):'GitHub isn’t connected, so Refresh only reloads the file.';
+  $('openConnect').textContent=on?'Change':'Connect GitHub';
 }
 updateConn();
-$('connSave').addEventListener('click',()=>{
-  const repo=$('connRepo').value.trim(), tok=$('connToken').value.trim();
-  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){ $('connStatus').textContent='The repository must look like yourname/lotto-checker.'; return; }
-  if(!tok){ $('connStatus').textContent='Paste the token first.'; return; }
-  LS.set('lm_repo',repo); LS.set('lm_token',tok); $('connToken').value=''; updateConn();
+$('openConnect').addEventListener('click',openConnectPanel);
+function connMsg(kind,t){ const m=$('connMsg'); m.textContent=t; m.style.color=kind==='ok'?'var(--clear-ink)':(kind==='bad'?'var(--hit-ink)':'var(--muted)'); }
+$('connSave').addEventListener('click',async()=>{
+  const repo=$('connRepo').value.trim(), tok=$('connToken').value.trim().replace(/^["']|["']$/g,'');
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){ connMsg('bad','The repository must look like yourname/lotto-checker (your GitHub username, a slash, the repository name).'); return; }
+  if(!tok){ connMsg('bad','Paste the token into the “Paste your token here” box first.'); return; }
+  if(!/^(github_pat_|ghp_|gho_|ghu_|ghs_)/.test(tok)){ connMsg('bad','That doesn’t look like a GitHub token. A token starts with github_pat_ (or ghp_). Copy it again from GitHub; it’s only shown once, right after you generate it.'); return; }
+  const btn=$('connSave'); btn.disabled=true; connMsg('info','Checking the token with GitHub…');
+  try{
+    const r=await fetch('https://api.github.com/repos/'+repo,{headers:ghHeaders(tok),cache:'no-store'});
+    if(r.status===401){ connMsg('bad','GitHub didn’t accept this token. It may have been copied incompletely, or it was replaced or deleted. Generate or copy it again. Nothing was saved.'); return; }
+    if(r.status===404||r.status===403){ connMsg('bad','This token can’t see '+repo+'. Check the repository name, and that the token’s Repository access includes this repository. Nothing was saved.'); return; }
+    if(!r.ok){ connMsg('bad','GitHub returned an error ('+r.status+'). Nothing was saved.'); return; }
+    LS.set('lm_repo',repo); LS.set('lm_token',tok); $('connToken').value=''; updateConn();
+    connMsg('ok','Token accepted and saved on this device. Refresh draws and Add draw will use it. (Refresh also needs Actions set to Read and write on the token.)');
+  }catch(e){
+    LS.set('lm_repo',repo); LS.set('lm_token',tok); $('connToken').value=''; updateConn();
+    connMsg('info','Saved, but couldn’t reach GitHub to test it. Check your connection, then press Refresh draws.');
+  }finally{ btn.disabled=false; }
 });
-$('connRemove').addEventListener('click',()=>{ LS.del('lm_token'); $('connToken').value=''; updateConn(); });
+$('connRemove').addEventListener('click',()=>{ LS.del('lm_token'); $('connToken').value=''; updateConn(); connMsg('info','Token removed from this device.'); });
 
 function currentAdd(){return validateDraw($('addDate').value,$('addMain').value,$('addBonus').value,localToday());}
 function showAddCheck(){
@@ -608,9 +635,10 @@ const POLL_MS=window.LM_POLL_MS||4000, POLL_TRIES=window.LM_POLL_TRIES||50;   //
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function ghHeaders(token){return {Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};}
 function apiErr(code,what){ const e=new Error(what||apiProblem(code)); e.api=true; return e; }
-function rstatus(kind,title,msg,link){
-  $('refreshStatus').innerHTML='<div class="verdict '+kind+'"><h3>'+esc(title)+'</h3><p>'+esc(msg)+(link?' <a href="'+esc(link)+'" target="_blank" rel="noopener">See the run</a>':'')+'</p></div>';
+function rstatus(kind,title,msg,link,showConnect){
+  $('refreshStatus').innerHTML='<div class="verdict '+kind+'"><h3>'+esc(title)+'</h3><p>'+esc(msg)+(link?' <a href="'+esc(link)+'" target="_blank" rel="noopener">See the run</a>':'')+'</p>'+(showConnect?'<button type="button" class="linkbtn" data-act="connect" style="color:inherit">Open connection settings</button>':'')+'</div>';
 }
+$('refreshStatus').addEventListener('click',e=>{ if(e.target.closest('[data-act="connect"]')) openConnectPanel(); });
 $('refreshOfficial').checked=LS.get('lm_req_official')==='1';
 $('refreshOfficial').addEventListener('change',()=>LS.set('lm_req_official',$('refreshOfficial').checked?'1':'0'));
 async function readCsvFromGitHub(repo,token){
@@ -630,7 +658,7 @@ $('refreshBtn').addEventListener('click',async()=>{
       onData(await r.text());
       const add=newSince(before);
       rstatus(add.length?'clear':'wait',add.length?'Draws reloaded':'Already up to date',
-        add.length?('New on file: '+add.map(fmtDate).join('; ')+'.'):'No new draws in the file. To fetch new results automatically, connect GitHub (the panel near the bottom) and set up the checker from the guide.');
+        add.length?('New on file: '+add.map(fmtDate).join('; ')+'.'):'No new draws in the file. To fetch new results automatically, press “Connect GitHub” under the Refresh button and set up the checker from the guide.');
       return;
     }
     const H=ghHeaders(tok);
@@ -675,7 +703,7 @@ $('refreshBtn').addEventListener('click',async()=>{
       rstatus('wait','No new verified draws yet','The sources may not have published the latest draw, or they don’t all show the same numbers. Try again later.',run.html_url);
     }
   }catch(e){
-    rstatus('hit','Couldn’t refresh',e.api?e.message:'Couldn’t reach GitHub. Check your connection and try again.');
+    rstatus('hit','Couldn’t refresh',e.api?e.message:'Couldn’t reach GitHub. Check your connection and try again.',null,!!(e.api&&/token|permission|repository/i.test(e.message)));
   }finally{ btn.disabled=false; btn.textContent=label; }
 });
 
