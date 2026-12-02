@@ -642,10 +642,16 @@ $('refreshBtn').addEventListener('click',async()=>{
     const d=await fetch('https://api.github.com/repos/'+repo+'/actions/workflows/update-draws.yml/dispatches',{method:'POST',headers:{...H,'Content-Type':'application/json'},
       body:JSON.stringify({ref:branch,inputs:{dry_run:'false',require_official:$('refreshOfficial').checked?'true':'false'}})});
     if(d.status!==204){
-      if(d.status===404) throw apiErr(404,'GitHub can’t find the “Update draws” workflow. Finish Part 4 of the setup guide (add the workflow files), or check the repository name.');
-      if(d.status===403) throw apiErr(403,'The token can’t start workflows. Edit the token on GitHub and set Actions to Read and write for this repository.');
-      if(d.status===422) throw apiErr(422,'GitHub wouldn’t start the workflow. Check that update-draws.yml is the version from the guide.');
-      throw apiErr(d.status);
+      let said=''; try{ said=((await d.json()).message||'').trim(); }catch(e){}
+      const tail=said?(' GitHub’s exact message: “'+said.replace(/[“”]/g,'"')+'”.'):'';
+      if(d.status===404) throw apiErr(404,'GitHub can’t find the “Update draws” workflow in '+repo+'. Check that .github/workflows/update-draws.yml exists in the main branch and that the repository name is exactly right.'+tail);
+      if(d.status===403){
+        let why='The token can’t start workflows. On GitHub, open this exact token and check: Repository access includes '+repo+', and under Repository permissions Actions is “Read and write” (then click Update). Also check Settings, Actions, General allows actions to run. If you created a new token, paste it into the Connect panel and save it here.';
+        if(/disabled/i.test(said)) why='GitHub says Actions are turned off for this repository. Open Settings, Actions, General, and allow actions to run.';
+        throw apiErr(403,why+tail);
+      }
+      if(d.status===422) throw apiErr(422,'GitHub wouldn’t start the workflow. Check that update-draws.yml is the version from the guide, including the “workflow_dispatch” section.'+tail);
+      throw apiErr(d.status,apiProblem(d.status)+tail);
     }
     btn.textContent='Checking…';
     let run=null;
