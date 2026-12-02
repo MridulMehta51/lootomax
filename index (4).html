@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lotto Max checker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+  --paper:#EAF1F4; --card:#FFFFFF; --ink:#14263B; --muted:#4F6377; --line:#C2D2DC;
+  --pick:#14263B; --pick-ink:#FFFFFF; --focus:#0B6BCB;
+  --hit-bg:#FCE4E1; --hit-ink:#85180F; --hit-line:#E7A39B;
+  --clear-bg:#DDF2E8; --clear-ink:#0E5A43; --clear-line:#9ED2BB;
+  --note-bg:#F3F7FA;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --paper:#0D1924; --card:#15283A; --ink:#E7EEF4; --muted:#9FB3C4; --line:#2C4458;
+    --pick:#E7EEF4; --pick-ink:#0D1924; --focus:#6CB6FF;
+    --hit-bg:#3B1C1A; --hit-ink:#FFB9B0; --hit-line:#7A3A35;
+    --clear-bg:#12372C; --clear-ink:#93E5C7; --clear-line:#2B6B58;
+    --note-bg:#112233;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#0D1924; --card:#15283A; --ink:#E7EEF4; --muted:#9FB3C4; --line:#2C4458;
+  --pick:#E7EEF4; --pick-ink:#0D1924; --focus:#6CB6FF;
+  --hit-bg:#3B1C1A; --hit-ink:#FFB9B0; --hit-line:#7A3A35;
+  --clear-bg:#12372C; --clear-ink:#93E5C7; --clear-line:#2B6B58;
+  --note-bg:#112233;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);}
+*,*::before,*::after{box-sizing:inherit;}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  font-size:1.0625rem; line-height:1.5;
+}
+main{max-width:34rem; margin:0 auto; padding:1.5rem 1rem 3rem;}
+h1{font-size:1.9rem; line-height:1.15; margin:0 0 .5rem; font-weight:700; letter-spacing:-.01em;}
+.lede{margin:0 0 1.5rem; color:var(--muted); max-width:30rem;}
+.slip{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:1rem;}
+.line-row{display:flex; align-items:center; gap:.5rem; margin-bottom:1rem;}
+.slots{display:grid; grid-template-columns:repeat(7,1fr); gap:.35rem; flex:1;}
+.slot{
+  height:2.6rem; border-radius:8px; border:1.5px dashed var(--line);
+  display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1.1rem;
+  font-variant-numeric:tabular-nums;
+}
+.slot.filled{border-style:solid; border-color:var(--pick); background:var(--pick); color:var(--pick-ink);}
+.grid{display:grid; grid-template-columns:repeat(7,1fr); gap:.45rem;}
+.num{
+  appearance:none; font:inherit; font-weight:700; font-variant-numeric:tabular-nums;
+  min-height:2.75rem; border-radius:999px; border:1.5px solid var(--line);
+  background:transparent; color:var(--ink); cursor:pointer; padding:0;
+  transition:background-color .12s, color .12s, border-color .12s;
+}
+.num:hover{border-color:var(--ink);}
+.num[aria-pressed="true"]{background:var(--pick); border-color:var(--pick); color:var(--pick-ink);}
+.num:focus-visible,.btn:focus-visible,textarea:focus-visible{outline:3px solid var(--focus); outline-offset:2px;}
+.btn{
+  font:inherit; font-weight:700; border:1.5px solid var(--ink); background:transparent; color:var(--ink);
+  border-radius:10px; padding:.55rem .9rem; min-height:2.75rem; cursor:pointer;
+}
+.btn:hover{background:var(--ink); color:var(--card);}
+.btn.primary{background:var(--ink); color:var(--card);}
+.btn.primary:hover{opacity:.9;}
+.hint{margin:.75rem 0 0; font-size:.95rem; color:var(--muted);}
+#result{margin-top:1.25rem;}
+.verdict{border-radius:14px; padding:1rem 1.1rem; border:1.5px solid var(--line); background:var(--card);}
+.verdict h2{margin:0 0 .25rem; font-size:1.35rem; line-height:1.25;}
+.verdict p{margin:.25rem 0 0;}
+.verdict.hit{background:var(--hit-bg); color:var(--hit-ink); border-color:var(--hit-line);}
+.verdict.clear{background:var(--clear-bg); color:var(--clear-ink); border-color:var(--clear-line);}
+.verdict.wait{color:var(--muted);}
+.detail{margin-top:.9rem; background:var(--note-bg); border:1px solid var(--line); border-radius:12px; padding:.9rem 1rem; font-size:.97rem;}
+.detail h3{margin:0 0 .5rem; font-size:1rem;}
+.detail p{margin:.35rem 0 0;}
+.bars{display:grid; grid-template-columns:auto 1fr auto; gap:.3rem .6rem; align-items:center; margin-top:.5rem;}
+.bar{height:.6rem; border-radius:999px; background:var(--line); overflow:hidden;}
+.bar i{display:block; height:100%; background:var(--ink); border-radius:999px;}
+.mono{font-variant-numeric:tabular-nums;}
+section.many{margin-top:2rem;}
+section.many h2{font-size:1.25rem; margin:0 0 .25rem;}
+textarea{
+  width:100%; min-height:7.5rem; font:inherit; font-variant-numeric:tabular-nums; color:var(--ink);
+  background:var(--card); border:1.5px solid var(--line); border-radius:12px; padding:.7rem .8rem; resize:vertical;
+}
+.actions{display:flex; gap:.5rem; margin-top:.6rem;}
+.rows{list-style:none; margin:1rem 0 0; padding:0; display:grid; gap:.5rem;}
+.rows li{border:1.5px solid var(--line); border-radius:12px; padding:.6rem .8rem; background:var(--card);}
+.rows li.hit{background:var(--hit-bg); color:var(--hit-ink); border-color:var(--hit-line);}
+.rows li.clear{background:var(--clear-bg); color:var(--clear-ink); border-color:var(--clear-line);}
+.rows b{font-variant-numeric:tabular-nums;}
+#dataWarn{margin-top:1.25rem;} #dataWarn h2{margin:0 0 .25rem; font-size:1.15rem;} #dataWarn ul{margin:.25rem 0 0; padding-left:1.2rem;} #dataWarn[hidden]{display:none;}
+section.suggest{margin-top:2rem;}
+section.suggest h2{font-size:1.25rem; margin:0 0 .25rem;}
+.opt{display:flex; gap:.6rem; align-items:flex-start; margin:.5rem 0; font-size:.98rem;}
+.opt input{width:1.25rem; height:1.25rem; margin-top:.15rem; accent-color:var(--pick);}
+select{font:inherit; color:var(--ink); background:var(--card); border:1.5px solid var(--ink); border-radius:10px; padding:.5rem .6rem; min-height:2.75rem;}
+select:focus-visible{outline:3px solid var(--focus); outline-offset:2px;}
+.rows li .use{margin-top:.4rem; min-height:2.4rem; padding:.3rem .7rem; font-size:.95rem;}
+.learned{font-size:.92rem; color:var(--muted); margin:.5rem 0 0;}
+footer{margin-top:2rem; font-size:.9rem; color:var(--muted);}
+footer p{margin:.4rem 0 0;}
+@media (prefers-reduced-motion: reduce){.num{transition:none;}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Has this line won before?</h1>
+  <p class="lede">Tap seven numbers from 1 to 52. We compare your line with every Lotto Max main draw on file.</p>
+
+  <div class="slip">
+    <div class="line-row">
+      <div class="slots" id="slots" aria-label="Your line"></div>
+      <button class="btn" id="clear" type="button">Clear</button>
+    </div>
+    <div class="grid" id="grid" role="group" aria-label="Numbers 1 to 52"></div>
+    <p class="hint" id="hint">Pick 7 numbers.</p>
+  </div>
+
+  <div class="verdict hit" id="dataWarn" role="alert" hidden></div>
+
+  <div id="result" aria-live="polite"><div class="verdict wait"><h2>Loading the draw history</h2></div></div>
+
+  <section class="suggest">
+    <h2>Suggest lines</h2>
+    <p class="hint" style="margin-top:0">Builds lines that look like typical draws, using the total, odd/even mix and spread learned from the past draws. Every line skips combinations that were already drawn. This is not a prediction: every line has the same 1 in 133,784,560 chance.</p>
+    <label class="opt"><input type="checkbox" id="optSpread" checked><span>Avoid birthday-heavy lines (at least 3 numbers above 31), so you’re less likely to share a prize</span></label>
+    <label class="opt"><input type="checkbox" id="optFreq"><span>Lean toward numbers drawn more often (no proven benefit)</span></label>
+    <div class="actions">
+      <select id="howMany" aria-label="How many lines"><option value="3">3 lines</option><option value="5" selected>5 lines</option><option value="10">10 lines</option></select>
+      <button class="btn primary" id="suggest" type="button" disabled>Suggest lines</button>
+    </div>
+    <p class="learned" id="learned"></p>
+    <ul class="rows" id="sugg"></ul>
+  </section>
+
+  <section class="many">
+    <h2>Check several lines at once</h2>
+    <p class="hint" style="margin-top:0">Put one line on each row. Separate the numbers with spaces, commas or dashes, in any order.</p>
+    <textarea id="many" spellcheck="false" placeholder="7 12 19 33 41 45 50&#10;3, 9, 14, 22, 36, 40, 52"></textarea>
+    <div class="actions"><button class="btn primary" id="checkMany" type="button">Check lines</button><button class="btn" id="clearMany" type="button">Clear</button></div>
+    <ul class="rows" id="rows"></ul>
+  </section>
+
+  <footer>
+    <p>History: <span id="count"></span> main draws, <span id="range"></span>. Latest draw on file: <span id="latest"></span>. Bonus numbers don’t count toward a match.</p>
+    <p>The numbers were compiled from public archives and spot-checked against published results. For a ticket you hold, confirm with OLG.</p>
+    <p>A line that was drawn before is no more or less likely to come up again. Every draw is independent.</p>
+  </footer>
+</main>
+
+<script>
+let DRAWS=[];
+/*LOGIC_START*/
+const MAXN=52, PICKS=7;
+const POOL_50_FROM='2019-05-14', POOL_52_FROM='2026-04-14';
+const byKey=new Map();
+function setDraws(arr){
+  DRAWS=arr; byKey.clear();
+  DRAWS.forEach((d,i)=>{ const k=d.slice(1,8).join('-'); if(!byKey.has(k)) byKey.set(k,[]); byKey.get(k).push(i); });
+}
+function validDate(s){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y,m,d]=s.split('-').map(Number), t=new Date(Date.UTC(y,m-1,d));
+  return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d;
+}
+function parseCSV(text){
+  const draws=[], problems=[], dates=new Set();
+  text.split(/\r?\n/).forEach((raw,i)=>{
+    const line=raw.trim(); if(!line||line.startsWith('#')||/^date\s*,/i.test(line)) return;
+    const where='Line '+(i+1)+' ('+line.slice(0,40)+')';
+    const f=line.split(',').map(x=>x.trim());
+    if(f.length!==9){problems.push(where+': expected 9 values (date, seven numbers, bonus) but found '+f.length+'.'); return;}
+    if(!validDate(f[0])){problems.push(where+': the date must look like 2026-12-01.'); return;}
+    const n=f.slice(1).map(Number);
+    if(n.some(x=>!Number.isInteger(x))){problems.push(where+': every number must be a whole number.'); return;}
+    const main=n.slice(0,7).sort((a,b)=>a-b), bonus=n[7];
+    const top=f[0]>=POOL_52_FROM?52:(f[0]>=POOL_50_FROM?50:49);
+    if(main.some(x=>x<1||x>top)||bonus<1||bonus>top){problems.push(where+': numbers must be between 1 and '+top+' for a draw on that date.'); return;}
+    if(new Set(main).size!==7){problems.push(where+': the seven main numbers must all be different.'); return;}
+    if(main.includes(bonus)){problems.push(where+': the bonus can’t be one of the seven main numbers.'); return;}
+    if(dates.has(f[0])){problems.push(where+': that date is already listed.'); return;}
+    dates.add(f[0]); draws.push([f[0],...main,bonus]);
+  });
+  draws.sort((a,b)=>a[0]<b[0]?-1:1);
+  return {draws,problems};
+}
+function fmtDate(s){
+  const [y,m,d]=s.split('-').map(Number);
+  return new Date(Date.UTC(y,m-1,d)).toLocaleDateString('en-CA',{weekday:'short',year:'numeric',month:'short',day:'numeric',timeZone:'UTC'});
+}
+function validate(nums){
+  if(nums.length!==PICKS) return 'Use exactly seven numbers.';
+  if(nums.some(n=>!Number.isInteger(n)||n<1||n>MAXN)) return 'Numbers must be between 1 and 52.';
+  if(new Set(nums).size!==PICKS) return 'Each number can only appear once.';
+  return null;
+}
+function analyze(nums){
+  const line=[...nums].sort((a,b)=>a-b);
+  const sel=new Set(line);
+  const exact=(byKey.get(line.join('-'))||[]).map(i=>DRAWS[i]);
+  const dist=new Array(PICKS+1).fill(0);
+  let best=-1, bestDraws=[];
+  DRAWS.forEach(d=>{
+    let c=0; for(let j=1;j<=PICKS;j++) if(sel.has(d[j])) c++;
+    dist[c]++;
+    if(c>best){best=c;bestDraws=[d];} else if(c===best){bestDraws.push(d);}
+  });
+  const mx=line[PICKS-1];
+  const since=mx>=51?POOL_52_FROM:(mx===50?POOL_50_FROM:null);
+  const eligible=since?DRAWS.filter(d=>d[0]>=since).length:DRAWS.length;
+  return {line,exact,dist,best,bestDraws,since,eligible,mx};
+}
+function parseLine(text){
+  const m=text.match(/\d+/g)||[];
+  return m.map(Number);
+}
+
+function pct(arr,p){const a=[...arr].sort((x,y)=>x-y); return a[Math.min(a.length-1,Math.max(0,Math.round(p*(a.length-1))))];}
+function shapeOf(line,scale){
+  const sum=line.reduce((a,b)=>a+b,0)*scale;
+  const odd=line.filter(n=>n%2).length;
+  let cons=0; for(let i=1;i<line.length;i++) if(line[i]-line[i-1]===1) cons++;
+  const dec={}; line.forEach(n=>{const k=Math.floor(n/10); dec[k]=(dec[k]||0)+1;});
+  return {sum,odd,cons,maxDec:Math.max(...Object.values(dec))};
+}
+function learnShape(){
+  const era=DRAWS.filter(d=>d[0]>=POOL_50_FROM&&d[0]<POOL_52_FROM);
+  const scale=53/51; // mean of 7 numbers from 1-52 vs 1-50
+  const sh=era.map(d=>shapeOf(d.slice(1,8),scale));
+  const oddShare=new Array(8).fill(0); sh.forEach(x=>oddShare[x.odd]++);
+  const oddOK=new Set(); oddShare.forEach((c,k)=>{ if(c/sh.length>=0.05) oddOK.add(k); });
+  const freq=new Array(MAXN+1).fill(0); era.forEach(d=>{for(let j=1;j<=7;j++) freq[d[j]]++;});
+  const mean=freq.slice(1,51).reduce((a,b)=>a+b,0)/50;
+  return {
+    n:era.length, sumLo:Math.round(pct(sh.map(x=>x.sum),.05)), sumHi:Math.round(pct(sh.map(x=>x.sum),.95)),
+    oddOK, consMax:pct(sh.map(x=>x.cons),.95), decMax:pct(sh.map(x=>x.maxDec),.95),
+    weight:n=>n>50?1:0.8+0.2*(freq[n]/mean)   // heavily shrunk toward equal
+  };
+}
+function pickWeighted(weights){
+  const pool=[]; for(let n=1;n<=MAXN;n++) pool.push(n);
+  const out=[];
+  for(let k=0;k<PICKS;k++){
+    let tot=0; pool.forEach(n=>tot+=weights[n]);
+    let r=Math.random()*tot, idx=0;
+    for(;idx<pool.length;idx++){ r-=weights[pool[idx]]; if(r<=0) break; }
+    out.push(pool.splice(Math.min(idx,pool.length-1),1)[0]);
+  }
+  return out.sort((a,b)=>a-b);
+}
+function makeLines(count,opts,shape){
+  const w={}; for(let n=1;n<=MAXN;n++) w[n]=opts.freq?shape.weight(n):1;
+  const made=[], seen=new Set(); let tries=0;
+  while(made.length<count && tries<200000){
+    tries++;
+    const line=pickWeighted(w), key=line.join('-');
+    if(seen.has(key)||byKey.has(key)) continue;
+    const x=shapeOf(line,1);
+    if(x.sum<shape.sumLo||x.sum>shape.sumHi) continue;
+    if(!shape.oddOK.has(x.odd)||x.cons>shape.consMax||x.maxDec>shape.decMax) continue;
+    if(opts.spread && line.filter(n=>n>31).length<3) continue;
+    seen.add(key); made.push(line);
+  }
+  return made;
+}
+/*LOGIC_END*/
+
+const $=id=>document.getElementById(id);
+const selected=new Set();
+
+const grid=$('grid'), slots=$('slots');
+for(let n=1;n<=MAXN;n++){
+  const b=document.createElement('button');
+  b.type='button'; b.className='num'; b.textContent=n; b.setAttribute('aria-pressed','false'); b.setAttribute('aria-label','Number '+n);
+  b.addEventListener('click',()=>toggle(n,b));
+  grid.appendChild(b);
+}
+for(let i=0;i<PICKS;i++){const s=document.createElement('div'); s.className='slot'; slots.appendChild(s);}
+
+function toggle(n,btn){
+  if(selected.has(n)){selected.delete(n);}
+  else{
+    if(selected.size>=PICKS){ $('hint').textContent='You already have seven. Tap a selected number to remove it.'; return; }
+    selected.add(n);
+  }
+  refresh();
+}
+function refresh(){
+  const arr=[...selected].sort((a,b)=>a-b);
+  [...slots.children].forEach((s,i)=>{ s.textContent=arr[i]??''; s.classList.toggle('filled',arr[i]!==undefined); });
+  [...grid.children].forEach((b,i)=>b.setAttribute('aria-pressed',selected.has(i+1)?'true':'false'));
+  const left=PICKS-arr.length;
+  $('hint').textContent=left>0?('Pick '+left+' more '+(left===1?'number.':'numbers.')):'Seven numbers picked. Tap one to swap it.';
+  render(arr);
+}
+function datesList(ds){
+  return ds.map(d=>fmtDate(d[0])+' (bonus '+d[8]+')').join('; ');
+}
+function render(arr){
+  const r=$('result');
+  if(!DRAWS.length){ r.innerHTML='<div class="verdict wait"><h2>Loading the draw history</h2></div>'; return; }
+  if(arr.length<PICKS){
+    r.innerHTML='<div class="verdict wait"><h2>Waiting for your line</h2><p>The answer shows up as soon as you pick the seventh number.</p></div>';
+    return;
+  }
+  const a=analyze(arr);
+  let html='';
+  if(a.exact.length){
+    html+='<div class="verdict hit"><h2>Yes, this line has been drawn before</h2><p>'+(a.exact.length>1?'It came up on:':'It came up on')+' <b>'+datesList(a.exact)+'</b>.</p></div>';
+  }else{
+    html+='<div class="verdict clear"><h2>No, this line has never been drawn</h2><p>None of the '+DRAWS.length.toLocaleString('en-CA')+' draws on file used exactly these seven numbers.</p></div>';
+  }
+  html+='<div class="detail"><h3>How close has it come?</h3>';
+  const bd=a.bestDraws[a.bestDraws.length-1];
+  if(a.best<PICKS){
+    html+='<p>The closest past draw matched <b>'+a.best+' of 7</b>: '+fmtDate(bd[0])+' ('+bd.slice(1,8).join(', ')+')'+(a.bestDraws.length>1?'. '+(a.bestDraws.length-1)+' other '+(a.bestDraws.length===2?'draw':'draws')+' also matched '+a.best+'.':'.')+'</p>';
+  }
+  const max=Math.max(...a.dist.slice(3));
+  html+='<div class="bars" aria-label="Past draws by number of matches">';
+  for(let k=PICKS;k>=3;k--){
+    const w=max?Math.round(a.dist[k]/max*100):0;
+    html+='<span class="mono">'+k+' of 7</span><span class="bar"><i style="width:'+w+'%"></i></span><span class="mono">'+a.dist[k]+'</span>';
+  }
+  html+='</div>';
+  if(a.since){
+    const lim=a.since===POOL_52_FROM?'51 and 52 have only been in play since April 14, 2026':'50 has only been in play since May 14, 2019';
+    html+='<p>Your line includes '+a.mx+'. '+lim+', so only '+a.eligible+' of '+DRAWS.length.toLocaleString('en-CA')+' draws could have matched it.</p>';
+  }
+  html+='</div>';
+  r.innerHTML=html;
+}
+$('clear').addEventListener('click',()=>{selected.clear(); refresh();});
+
+
+let SHAPE=null;
+function setLearned(){ $('learned').textContent='Learned from '+SHAPE.n+' draws: line total '+SHAPE.sumLo+' to '+SHAPE.sumHi+', '+[...SHAPE.oddOK].sort((a,b)=>a-b).join(', ')+' odd numbers, at most '+SHAPE.consMax+' consecutive pairs.'; }
+$('suggest').addEventListener('click',()=>{
+  const lines=makeLines(Number($('howMany').value),{spread:$('optSpread').checked,freq:$('optFreq').checked},SHAPE);
+  $('sugg').innerHTML=lines.map(l=>'<li class="clear" data-line="'+l.join(' ')+'"><b>'+l.join(' ')+'</b><br>Not drawn before.<br><button class="btn use" type="button">Load into checker</button></li>').join('');
+});
+$('sugg').addEventListener('click',e=>{
+  const btn=e.target.closest('.use'); if(!btn) return;
+  selected.clear(); btn.closest('li').dataset.line.split(' ').forEach(n=>selected.add(Number(n)));
+  refresh(); window.scrollTo({top:0,behavior:'smooth'});
+});
+
+function esc(t){return t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function onData(text){
+  const {draws,problems}=parseCSV(text);
+  if(!draws.length){ showLoadError('draws.csv was found but has no valid draws.'); return; }
+  setDraws(draws); SHAPE=learnShape(); setLearned();
+  $('range').textContent=fmtDate(DRAWS[0][0])+' to '+fmtDate(DRAWS[DRAWS.length-1][0]);
+  $('count').textContent=DRAWS.length.toLocaleString('en-CA');
+  $('latest').textContent=fmtDate(DRAWS[DRAWS.length-1][0]);
+  const w=$('dataWarn');
+  if(problems.length){ w.hidden=false; w.innerHTML='<h2>Check draws.csv</h2><p>'+problems.length+' '+(problems.length===1?'line was':'lines were')+' skipped:</p><ul>'+problems.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul>'; }
+  $('suggest').disabled=false; refresh();
+}
+function showLoadError(msg){
+  $('result').innerHTML='<div class="verdict hit"><h2>Can’t load the draw history</h2><p>'+esc(msg)+' Open this page from its GitHub Pages address (ending in github.io), not by double-clicking the file.</p></div>';
+}
+fetch('draws.csv',{cache:'no-store'}).then(r=>{ if(!r.ok) throw new Error(r.status); return r.text(); }).then(onData).catch(()=>showLoadError('draws.csv couldn’t be read.'));
+
+function rowHtml(text){
+  const nums=parseLine(text);
+  const err=validate(nums);
+  if(err) return '<li><b>'+text.trim().replace(/[<>&]/g,'')+'</b><br>Can’t check this one. '+err+'</li>';
+  const a=analyze(nums);
+  if(a.exact.length) return '<li class="hit"><b>'+a.line.join(' ')+'</b><br>Drawn before: '+datesList(a.exact)+'.</li>';
+  return '<li class="clear"><b>'+a.line.join(' ')+'</b><br>Never drawn. Closest past draw matched '+a.best+' of 7.</li>';
+}
+$('checkMany').addEventListener('click',()=>{
+  if(!DRAWS.length) return;
+  const lines=$('many').value.split(/\n/).filter(l=>l.trim());
+  $('rows').innerHTML=lines.length?lines.map(rowHtml).join(''):'<li>Add at least one line of seven numbers first.</li>';
+});
+$('clearMany').addEventListener('click',()=>{$('many').value=''; $('rows').innerHTML='';});
+</script>
+</body>
+</html>
