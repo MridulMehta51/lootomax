@@ -32,7 +32,7 @@ MAX_ADD = 20
 SOURCES = {
     'lottoresultstoday': 'https://lottoresultstoday.com/lotto-max/past-results',
     'lottonumbers': 'https://ca.lottonumbers.com/lotto-max/past-numbers',
-    'getmylottoresults': 'https://www.getmylottoresults.com/lotto-max-past-winning-numbers/',
+    'lotteryguru': 'https://lotteryguru.com/canada-lottery-results/ca-lotto-max/ca-lotto-max-results-history',
 }
 OFFICIAL_URL = 'https://www.wclc.com/recent-winning-numbers.htm'
 
@@ -40,10 +40,11 @@ MONTHS = {m: i for i, m in enumerate(
     ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], 1)}
 _MON = (r'(?P<mon>jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|'
         r'sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)')
-_WD = r'(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+)?'
+_SEP = r'[\s|,]+'          # spaces, commas or the "|" that stands in for HTML tags
+_WD = r'(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?' + _SEP + r')?'
 DATE_RES = [
-    re.compile(r'\b' + _WD + _MON + r'\.?\s+(?P<day>\d{1,2})(?:st|nd|rd|th)?,?\s+(?P<year>\d{4})', re.I),
-    re.compile(r'\b(?P<day>\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?' + _MON + r'\.?,?\s+(?P<year>\d{4})', re.I),
+    re.compile(r'\b' + _WD + _MON + r'\.?' + _SEP + r'(?P<day>\d{1,2})(?:st|nd|rd|th)?' + _SEP + r'(?P<year>\d{4})', re.I),
+    re.compile(r'\b(?P<day>\d{1,2})(?:st|nd|rd|th)?[\s|]+(?:of[\s|]+)?' + _MON + r'\.?' + _SEP + r'(?P<year>\d{4})', re.I),
     re.compile(r'\b(?P<year>\d{4})-(?P<mm>\d{2})-(?P<dd>\d{2})\b'),
 ]
 OFFICIAL_RX = re.compile(r'((?:\d{1,2}[\s|,\-]+){6}\d{1,2})[\s|]*bonus[\s|:#\-]*(\d{1,2})', re.I)
@@ -184,6 +185,11 @@ def official_results(raw):
 
 
 # ----------------------------------------------------------------------------- main logic
+def why(e):
+    code = getattr(e, 'code', None)
+    return '%s %s' % (type(e).__name__, code) if code else type(e).__name__
+
+
 def fmt(v):
     return '%s + bonus %d' % (' '.join(map(str, v[0])), v[1])
 
@@ -216,7 +222,7 @@ def run(csv_path, write=False, require_official=False, audit_n=10, check_only=Fa
         except Exception as e:                           # network or HTTP problem
             got[name] = None
             down.append(name)
-            warns.append('Source %s could not be read (%s).' % (name, type(e).__name__))
+            warns.append('Source %s could not be read (%s).' % (name, why(e)))
     live = {k: v for k, v in got.items() if v}
     if not live:
         warns.append('No source could be read, so nothing was checked or added.')
@@ -255,7 +261,7 @@ def run(csv_path, write=False, require_official=False, audit_n=10, check_only=Fa
         official = official_results(fetch(official_url))
         rep.append('Official WCLC page: %d result(s) shown.' % len(official))
     except Exception as e:
-        warns.append('The official WCLC page could not be read (%s).' % type(e).__name__)
+        warns.append('The official WCLC page could not be read (%s). It may block automated access.' % why(e))
 
     if check_only:
         code = 1 if (problems or mism) else 0
@@ -283,7 +289,10 @@ def run(csv_path, write=False, require_official=False, audit_n=10, check_only=Fa
             continue
         confirmed = official is not None and val in official
         if require_official and not confirmed:
-            warns.append('Held back %s: the official WCLC page does not show these numbers, and official confirmation is required.' % d)
+            if official is None:
+                warns.append('Held back %s: official confirmation is required, but the official WCLC page can’t be read from here, so nothing can be confirmed. Turn off the official-confirmation setting to let two independent sources decide.' % d)
+            else:
+                warns.append('Held back %s: the official WCLC page does not show these numbers, and official confirmation is required.' % d)
             continue
         accepted.append((d, val, who[val], confirmed))
 
