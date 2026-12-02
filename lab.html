@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14263B">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+<title>Lotto Max Checker: the Lab</title>
+<meta name="description" content="Replay a Lotto Max line through every real draw, explore the exact odds, and simulate a million draws.">
+<style>
+main{max-width:46rem; margin:0 auto; padding:1.5rem 1rem 1rem;}
+h1{font-size:2rem; line-height:1.12; margin:0 0 .5rem; letter-spacing:-.01em;}
+h2{font-size:1.35rem; line-height:1.2; margin:0 0 .3rem;}
+h3{font-size:1.05rem; margin:1rem 0 .3rem;}
+.lede{margin:0 0 1.25rem; color:var(--muted); max-width:38rem;}
+.sub{margin:0 0 1rem; color:var(--muted); max-width:42rem; font-size:.98rem;}
+section{padding:1.5rem 0; border-top:1px solid var(--line);}
+.mono{font-variant-numeric:tabular-nums;}
+.btn{font:inherit; font-weight:700; border:1.5px solid var(--ink); background:transparent; color:var(--ink); border-radius:10px; padding:.55rem .9rem; min-height:2.75rem; cursor:pointer;}
+.btn:hover{background:var(--ink); color:var(--card);}
+.btn.primary{background:var(--ink); color:var(--card);}
+.btn.primary:hover{opacity:.9;}
+.btn:disabled{opacity:.55; cursor:default;}
+.btn:focus-visible,.num:focus-visible,select:focus-visible{outline:3px solid var(--focus); outline-offset:2px;}
+select{font:inherit; color:var(--ink); background:var(--card); border:1.5px solid var(--ink); border-radius:10px; padding:.5rem .6rem; min-height:2.75rem; max-width:100%;}
+.slip{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:1rem;}
+.line-row{display:flex; align-items:center; gap:.5rem; margin-bottom:1rem; flex-wrap:wrap;}
+.slots{display:grid; grid-template-columns:repeat(7,1fr); gap:.35rem; flex:1 1 16rem;}
+.slot{height:2.6rem; border-radius:8px; border:1.5px dashed var(--line); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1.1rem; font-variant-numeric:tabular-nums;}
+.slot.filled{border-style:solid; border-color:var(--pick); background:var(--pick); color:var(--pick-ink);}
+.grid{display:grid; grid-template-columns:repeat(7,1fr); gap:.45rem;}
+.num{appearance:none; font:inherit; font-weight:700; font-variant-numeric:tabular-nums; min-height:2.75rem; border-radius:999px; border:1.5px solid var(--line); background:transparent; color:var(--ink); cursor:pointer; padding:0;}
+.num:hover{border-color:var(--ink);}
+.num[aria-pressed="true"]{background:var(--pick); border-color:var(--pick); color:var(--pick-ink);}
+.hint{margin:.75rem 0 0; font-size:.95rem; color:var(--muted);}
+.empty{border:1.5px dashed var(--line); border-radius:14px; padding:1rem; color:var(--muted);}
+.verdict{border-radius:14px; padding:.9rem 1rem; border:1.5px solid var(--line); background:var(--card);}
+.verdict.fair{background:var(--clear-bg); color:var(--clear-ink); border-color:var(--clear-line);}
+.verdict h3{margin:0 0 .25rem;}
+.verdict p{margin:.25rem 0 0;}
+.strip{display:block; width:100%; height:auto; margin:.6rem 0 .3rem;}
+.strip text{fill:var(--muted); font:10px "Atkinson Hyperlegible",system-ui,sans-serif;}
+.strip .m0{fill:color-mix(in srgb,var(--line) 55%,var(--card));} .strip .m1{fill:var(--line);}
+.strip .m2{fill:color-mix(in srgb,var(--tick) 38%,var(--card));} .strip .m3{fill:color-mix(in srgb,var(--tick) 68%,var(--card));}
+.strip .m4{fill:var(--tick);} .strip .m5,.strip .m6,.strip .m7{fill:var(--pick);} .strip .na{fill:none;}
+.key{display:flex; flex-wrap:wrap; gap:.3rem 1rem; font-size:.88rem; color:var(--muted); margin:0 0 .8rem;}
+.key i{display:inline-block; width:.9rem; height:.9rem; border-radius:3px; margin-right:.35rem; vertical-align:middle;}
+.tablewrap{overflow-x:auto; margin:.5rem 0;}
+table{border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; font-size:.95rem;}
+th,td{text-align:right; padding:.4rem .6rem; border-bottom:1px solid var(--line); white-space:nowrap;}
+th:first-child,td:first-child{text-align:left;}
+th{color:var(--muted); font-weight:700;}
+.calls{list-style:none; margin:.4rem 0 0; padding:0; display:grid; gap:.4rem;}
+.calls li{border:1px solid var(--line); border-radius:10px; padding:.45rem .7rem; background:var(--card);}
+.hit{display:inline-block; min-width:1.9rem; text-align:center; padding:.05rem .3rem; border-radius:999px; background:var(--pick); color:var(--pick-ink); font-weight:700; margin:0 .1rem; font-variant-numeric:tabular-nums;}
+.miss{display:inline-block; min-width:1.9rem; text-align:center; padding:.05rem .3rem; color:var(--muted); margin:0 .1rem; font-variant-numeric:tabular-nums;}
+.controls{display:flex; flex-wrap:wrap; gap:.6rem .9rem; align-items:center; margin:.4rem 0 .8rem;}
+.controls label{font-weight:700;}
+.facts{display:grid; gap:.6rem; margin:.6rem 0;}
+.facts div{border-left:4px solid var(--tick); padding:.1rem 0 .1rem .8rem;}
+.facts b{font-variant-numeric:tabular-nums;}
+.balls{display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; min-height:2.8rem; margin:.4rem 0 .6rem;}
+.ball{width:clamp(1.9rem,8vw,2.6rem); height:clamp(1.9rem,8vw,2.6rem); border-radius:50%; display:grid; place-items:center; background:var(--pick); color:var(--pick-ink); font-weight:700; font-variant-numeric:tabular-nums;}
+.ball.mine{box-shadow:0 0 0 3px var(--tick);}
+.ball.bonus{background:transparent; color:var(--ink); border:2.5px solid var(--tick);}
+.ball.pop{animation:pop .35s ease-out both;}
+@keyframes pop{from{transform:scale(.2); opacity:0;} to{transform:scale(1); opacity:1;}}
+.bar{height:.55rem; border-radius:999px; background:var(--line); overflow:hidden; min-width:5rem;}
+.bar i{display:block; height:100%; background:var(--ink); border-radius:999px;}
+progress{width:100%; height:.7rem; accent-color:var(--ink);}
+@media (prefers-reduced-motion: reduce){.ball.pop{animation:none;}}
+</style>
+</head>
+<body style="--w:46rem">
+<noscript><p style="padding:1rem">The Lab needs JavaScript.</p></noscript>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="site-header"><div class="site-bar"><a class="brand" href="index.html" aria-label="Lotto Max Checker, home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="1.5" width="29" height="29" rx="8"/><circle cx="9" cy="10" r="2.4"/><circle cx="16" cy="10" r="2.4"/><circle cx="23" cy="10" r="2.4"/><circle cx="9" cy="17" r="2.4"/><circle cx="16" cy="17" r="2.4"/><circle cx="23" cy="17" r="2.4"/><circle cx="16" cy="24" r="2.4"/></svg><span>Lotto Max Checker</span></a><nav aria-label="Main"><a href="index.html">Checker</a><a href="stats.html">Statistics</a><a href="lab.html" aria-current="page">Lab</a><a href="about.html">About</a></nav></div></header>
+<main id="main">
+  <h1>The Lab</h1>
+  <p class="lede">Three toys for seeing how chance behaves: replay a line through every real draw, explore the exact odds, and run a million simulated draws. It’s for fun and for understanding. None of it predicts anything.</p>
+
+  <div class="slip" id="picker">
+    <div class="line-row">
+      <div class="slots" id="slots" aria-label="Your line"></div>
+      <button class="btn" id="randomLine" type="button">Random line</button>
+      <button class="btn" id="clear" type="button">Clear</button>
+    </div>
+    <div class="grid" id="grid" role="group" aria-label="Numbers 1 to 52"></div>
+    <p class="hint" id="hint">Pick 7 numbers, or press Random line.</p>
+  </div>
+  <div class="verdict" id="loadMsg" hidden></div>
+
+  <section aria-labelledby="h-tm">
+    <h2 id="h-tm">1. Time machine</h2>
+    <p class="sub">What if you had played your line in every Lotto Max draw since 2009? Each square below is one real draw, one row per year, shaded by how many of your numbers it contained.</p>
+    <div id="tm"><div class="empty">Pick a line above to send it back in time.</div></div>
+  </section>
+
+  <section aria-labelledby="h-odds">
+    <h2 id="h-odds">2. Odds explorer</h2>
+    <p class="sub">The exact chance of each prize level in today’s game (7 numbers drawn from 52, plus a bonus), worked out from the maths, not from any data.</p>
+    <div class="tablewrap"><table id="oddsTbl"><thead><tr><th>Match</th><th>One line</th><th>One ticket (4 lines)</th><th>Chance per line</th></tr></thead><tbody></tbody></table></div>
+    <h3>How long would you wait?</h3>
+    <div class="controls"><label for="linesPer">Lines per draw</label>
+      <select id="linesPer"><option value="1">1 line</option><option value="4" selected>4 lines (one ticket)</option><option value="20">20 lines</option><option value="100">100 lines</option><option value="1000">1,000 lines</option></select>
+      <span class="hint" style="margin:0">Two draws a week.</span></div>
+    <div class="facts" id="waitFacts"></div>
+  </section>
+
+  <section aria-labelledby="h-sim">
+    <h2 id="h-sim">3. Draw machine</h2>
+    <p class="sub">Draw one random result and see how your line fared, or fast-forward thousands of years of simulated draws.</p>
+    <div class="controls"><button class="btn primary" id="drawOnce" type="button">Draw once</button>
+      <label for="simN">Fast-forward</label>
+      <select id="simN"><option value="10000">10,000 draws</option><option value="100000">100,000 draws</option><option value="1000000" selected>1,000,000 draws</option></select>
+      <button class="btn" id="simGo" type="button">Run</button></div>
+    <div class="balls" id="machine" role="img" aria-label="No draw yet"></div>
+    <p id="drawMsg" aria-live="polite" class="hint" style="margin:0 0 .6rem"></p>
+    <progress id="prog" max="1" value="0" hidden aria-label="Simulation progress"></progress>
+    <div id="simOut" aria-live="polite"></div>
+  </section>
+
+  </main>
+<footer class="site-footer"><div class="inner">
+  <ul class="links"><li><a href="index.html">Checker</a></li><li><a href="stats.html">Statistics</a></li><li><a href="lab.html">Lab</a></li><li><a href="about.html">About and data</a></li><li><a href="https://www.olg.ca/en/lottery/winning-numbers-results.html" target="_blank" rel="noopener">Official results (OLG)</a></li><li><a href="https://www.wclc.com/display-on/display-on-downloads/lotto-max-since-inception.htm" target="_blank" rel="noopener">WCLC history</a></li></ul>
+  <p><strong>Independent tool.</strong> Not affiliated with or endorsed by OLG, WCLC, BCLC, Atlantic Lottery, Loto-Québec or the Interprovincial Lottery Corporation. Official results always prevail; confirm any ticket with a retailer or the official app.</p>
+  <p><strong>Play responsibly.</strong> Lotteries are games of chance, and every line has the same odds. Only spend what you’re comfortable losing. In Ontario, free help is available from <a href="https://www.connexontario.ca" target="_blank" rel="noopener">ConnexOntario</a> (1-866-531-2600) and tips are at <a href="https://www.playsmart.ca" target="_blank" rel="noopener">PlaySmart</a>.</p>
+</div></footer>
+<script>
+/*LOGIC_START*/
+const POOL_50_FROM='2019-05-14', POOL_52_FROM='2026-04-14';
+const poolOf=d=>d>=POOL_52_FROM?52:(d>=POOL_50_FROM?50:49);
+let DRAWS=[];
+function validDate(s){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y,m,d]=s.split('-').map(Number), t=new Date(Date.UTC(y,m-1,d));
+  return t.getUTCFullYear()===y&&t.getUTCMonth()===m-1&&t.getUTCDate()===d;
+}
+function parseCSV(text){
+  const draws=[], dates=new Set();
+  text.split(/\r?\n/).forEach(raw=>{
+    const line=raw.trim(); if(!line||line.startsWith('#')||/^date\s*,/i.test(line)) return;
+    const f=line.split(',').map(x=>x.trim());
+    if(f.length!==9||!validDate(f[0])) return;
+    const n=f.slice(1).map(Number); if(n.some(x=>!Number.isInteger(x))) return;
+    const main=n.slice(0,7).sort((a,b)=>a-b), bonus=n[7], top=poolOf(f[0]);
+    if(main.some(x=>x<1||x>top)||bonus<1||bonus>top||new Set(main).size!==7||main.includes(bonus)||dates.has(f[0])) return;
+    dates.add(f[0]); draws.push([f[0],...main,bonus]);
+  });
+  draws.sort((a,b)=>a[0]<b[0]?-1:1);
+  return draws;
+}
+const comb=(n,k)=>{let r=1; for(let i=1;i<=k;i++) r=r*(n-k+i)/i; return Math.round(r);};
+const TIERS=['7','6+B','6','5+B','5','4+B','4','3+B','3'];
+const TIER_LABEL={'7':'7 of 7 (jackpot)','6+B':'6 of 7 + bonus','6':'6 of 7','5+B':'5 of 7 + bonus','5':'5 of 7','4+B':'4 of 7 + bonus','4':'4 of 7','3+B':'3 of 7 + bonus','3':'3 of 7'};
+function tierKey(m,bonusHit){ if(m===7) return '7'; if(m<3) return null; return bonusHit?m+'+B':String(m); }
+const _tp={};
+function tierProbs(pool){                      // exact chance of each prize level for one line
+  if(_tp[pool]) return _tp[pool];
+  const total=comb(pool,7), rest=pool-7, out={};
+  for(let k=3;k<=7;k++){
+    const pk=comb(7,k)*comb(rest,7-k)/total;
+    if(k===7){ out['7']=pk; continue; }
+    const nb=(7-k)/rest;                       // chance the bonus is one of the line's unmatched numbers
+    out[k+'+B']=pk*nb; out[String(k)]=pk*(1-nb);
+  }
+  return _tp[pool]=out;
+}
+function replay(line){
+  const set=new Set(line), mx=Math.max(...line), rows=[], counts={}, expected={}; let played=0;
+  TIERS.forEach(k=>{counts[k]=0; expected[k]=0;});
+  DRAWS.forEach(d=>{
+    const pool=poolOf(d[0]);
+    if(mx>pool){ rows.push({date:d[0],playable:false}); return; }
+    played++;
+    let m=0; const hitNums=[]; for(let j=1;j<=7;j++) if(set.has(d[j])){ m++; hitNums.push(d[j]); }
+    const bonusHit=set.has(d[8]), key=tierKey(m,bonusHit);
+    if(key) counts[key]++;
+    const tp=tierProbs(pool); TIERS.forEach(k=>expected[k]+=tp[k]);
+    rows.push({date:d[0],playable:true,m,bonusHit,key,hitNums,draw:d});
+  });
+  return {rows,counts,expected,played};
+}
+function waitFacts(lines,pool,perWeek){
+  const N=comb(pool,7), p=lines/N, perYear=perWeek*52;
+  const nHalf=Math.log(0.5)/Math.log1p(-p), yearsHalf=nHalf/perYear;
+  const nDraws50=50*perYear, chance50=1-Math.exp(nDraws50*Math.log1p(-p));
+  return {N,p,oneIn:N/lines,yearsHalf,chance50,heads:Math.log2(N/lines),seconds:(N/lines)/31557600};
+}
+function simBatch(markers,n,rand,counts,buf){      // n simulated draws of 7 from 52 plus a bonus
+  const P=52;
+  for(let t=0;t<n;t++){
+    let m=0,bonusHit=false;
+    for(let i=0;i<8;i++){
+      const j=i+Math.floor(rand()*(P-i)); const v=buf[j]; buf[j]=buf[i]; buf[i]=v;
+      if(i<7){ if(markers[v]) m++; } else bonusHit=markers[v]===1;
+    }
+    if(m>=3){ const k=tierKey(m,bonusHit); counts[k]=(counts[k]||0)+1; }
+  }
+}
+function rngSeed(seed){return function(){seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296;};}
+/*LOGIC_END*/
+
+const $=id=>document.getElementById(id);
+const fmtN=n=>Math.round(n).toLocaleString('en-CA');
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function fmtDate(s){const [y,m,d]=s.split('-').map(Number); return new Date(Date.UTC(y,m-1,d)).toLocaleDateString('en-CA',{weekday:'short',year:'numeric',month:'short',day:'numeric',timeZone:'UTC'});}
+function big(x){ if(x>=1e9) return (x/1e9).toFixed(1)+' billion'; if(x>=1e6) return (x/1e6).toFixed(1)+' million'; return fmtN(x); }
+
+/* ---------- picker ---------- */
+const selected=new Set(); let ready=false;
+const grid=$('grid'), slots=$('slots');
+for(let n=1;n<=52;n++){
+  const b=document.createElement('button'); b.type='button'; b.className='num'; b.textContent=n; b.setAttribute('aria-pressed','false'); b.setAttribute('aria-label','Number '+n);
+  b.addEventListener('click',()=>{ if(selected.has(n)) selected.delete(n); else { if(selected.size>=7){ $('hint').textContent='You already have seven. Tap a selected number to remove it.'; return; } selected.add(n); } changed(); });
+  grid.appendChild(b);
+}
+for(let i=0;i<7;i++){ const s=document.createElement('div'); s.className='slot'; slots.appendChild(s); }
+function line(){ return [...selected].sort((a,b)=>a-b); }
+function changed(){
+  const arr=line();
+  [...slots.children].forEach((s,i)=>{ s.textContent=arr[i]??''; s.classList.toggle('filled',arr[i]!==undefined); });
+  [...grid.children].forEach((b,i)=>b.setAttribute('aria-pressed',selected.has(i+1)?'true':'false'));
+  const left=7-arr.length; $('hint').textContent=left>0?('Pick '+left+' more '+(left===1?'number':'numbers')+', or press Random line.'):'Line ready. Scroll down to replay it.';
+  if(arr.length===7) history.replaceState(null,'','#'+arr.join('-')); else history.replaceState(null,'',location.pathname+location.search);
+  renderTM(); $('simOut').innerHTML=''; 
+}
+$('clear').addEventListener('click',()=>{ selected.clear(); changed(); });
+$('randomLine').addEventListener('click',()=>{
+  const pool=[]; for(let n=1;n<=52;n++) pool.push(n); selected.clear();
+  for(let i=0;i<7;i++){ const j=Math.floor(Math.random()*pool.length); selected.add(pool.splice(j,1)[0]); } changed();
+});
+(function fromHash(){ const m=location.hash.match(/\d+/g); if(m&&m.length===7){ const nums=m.map(Number); if(nums.every(n=>n>=1&&n<=52)&&new Set(nums).size===7){ nums.forEach(n=>selected.add(n)); } } })();
+
+/* ---------- 1. time machine ---------- */
+function renderTM(){
+  const box=$('tm'), arr=line();
+  if(arr.length<7){ box.innerHTML='<div class="empty">Pick a line above to send it back in time.</div>'; return; }
+  if(!ready){ box.innerHTML='<div class="empty">Loading the draw history…</div>'; return; }
+  const r=replay(arr), N=r.rows.length;
+  const byYear=new Map(); r.rows.forEach(x=>{ const y=x.date.slice(0,4); if(!byYear.has(y)) byYear.set(y,[]); byYear.get(y).push(x); });
+  const years=[...byYear.keys()], tick=4, rowH=11, pad=3, left=34, cols=Math.max(...[...byYear.values()].map(a=>a.length));
+  const W=left+cols*tick+2, H=years.length*(rowH+pad);
+  let svg='';
+  years.forEach((y,ri)=>{ const yy=ri*(rowH+pad); svg+='<text x="0" y="'+(yy+rowH-1)+'">'+y+'</text>';
+    byYear.get(y).forEach((x,ci)=>{ svg+='<rect class="'+(x.playable?'m'+x.m:'na')+'" x="'+(left+ci*tick)+'" y="'+yy+'" width="'+(tick-.8)+'" height="'+rowH+'" rx="1"><title>'+esc(fmtDate(x.date))+(x.playable?': '+x.m+' of 7'+(x.bonusHit?' + bonus':''):': not playable')+'</title></rect>'; }); });
+  const best=r.rows.filter(x=>x.playable).sort((a,b)=>b.m-a.m||(b.bonusHit-a.bonusHit)||(a.date<b.date?1:-1)).slice(0,5);
+  const bestM=best.length?best[0].m:0;
+  const total3=r.rows.filter(x=>x.playable&&x.m>=3).length;
+  const exp3=TIERS.reduce((s,k)=>s+r.expected[k],0);
+  const first=DRAWS[0][0], playableTxt=r.played===N?'all '+fmtN(N)+' draws':fmtN(r.played)+' of '+fmtN(N)+' draws (a line using 50, 51 or 52 couldn’t be played before those numbers existed)';
+  let html='<div class="verdict fair"><h3>Your line, '+arr.join(' ')+', would have been in play for '+playableTxt+'.</h3><p>It matched <b>3 or more</b> numbers in <b>'+fmtN(total3)+'</b> draws. Chance predicted about <b>'+fmtN(exp3)+'</b>. Its best result was <b>'+bestM+' of 7</b>'+(bestM===7?' (a jackpot!)':'')+'. Hindsight is fun, and it isn’t a strategy: any other line would show a similar pattern.</p></div>';
+  html+='<svg class="strip" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="One square per draw, one row per year from '+esc(fmtDate(first))+' to '+esc(fmtDate(DRAWS[N-1][0]))+', shaded by how many of your numbers matched. Best result '+bestM+' of 7.">'+svg+'</svg>';
+  html+='<p class="key"><span><i style="background:color-mix(in srgb,var(--line) 55%,var(--card))"></i>0 matched</span><span><i style="background:var(--line)"></i>1</span><span><i style="background:color-mix(in srgb,var(--tick) 38%,var(--card))"></i>2</span><span><i style="background:color-mix(in srgb,var(--tick) 68%,var(--card))"></i>3</span><span><i style="background:var(--tick)"></i>4</span><span><i style="background:var(--pick)"></i>5 or more</span></p>';
+  html+='<div class="tablewrap"><table><thead><tr><th>Prize level</th><th>Draws</th><th>Chance predicted</th></tr></thead><tbody>'+TIERS.map(k=>'<tr><td>'+TIER_LABEL[k]+'</td><td>'+r.counts[k]+'</td><td>'+(r.expected[k]<0.1?r.expected[k].toFixed(3):r.expected[k].toFixed(1))+'</td></tr>').join('')+'</tbody></table></div>';
+  html+='<h3>Closest calls</h3><ul class="calls">'+best.map(x=>'<li><b>'+esc(fmtDate(x.date))+'</b>: '+x.m+' of 7'+(x.bonusHit?' + bonus':'')+'<br>'+x.draw.slice(1,8).map(n=>arr.includes(n)?'<span class="hit">'+n+'</span>':'<span class="miss">'+n+'</span>').join('')+' <span class="miss">bonus '+x.draw[8]+'</span></li>').join('')+'</ul>';
+  box.innerHTML=html;
+}
+
+/* ---------- 2. odds explorer ---------- */
+(function odds(){
+  const pr=tierProbs(52), body=$('oddsTbl').tBodies[0];
+  body.innerHTML=TIERS.map(k=>{ const p=pr[k]; return '<tr><td>'+TIER_LABEL[k]+'</td><td>1 in '+fmtN(1/p)+'</td><td>1 in '+fmtN(1/(p*4))+'</td><td>'+(p*100<0.0001?(p*100).toExponential(2):(p*100).toFixed(p*100<0.01?6:4))+'%</td></tr>'; }).join('');
+  function facts(){
+    const L=Number($('linesPer').value), f=waitFacts(L,52,2);
+    const yrs=f.yearsHalf, yTxt=yrs>=1e9?big(yrs):fmtN(yrs);
+    const heads=f.heads, secs=f.seconds;
+    $('waitFacts').innerHTML=
+      '<div>Chance of the jackpot in one draw: <b>1 in '+fmtN(f.oneIn)+'</b>.</div>'
+     +'<div>To have a 50% chance of winning the jackpot at least once, you’d have to play for about <b>'+yTxt+' years</b> ('+fmtN(f.yearsHalf*104)+' draws).</div>'
+     +'<div>Playing every draw for 50 years gives you about a <b>'+(f.chance50*100<0.001?f.chance50*100:(f.chance50*100)).toFixed(f.chance50*100<0.1?4:2)+'%</b> chance of ever hitting the jackpot.</div>'
+     +(L===1||L===4?'':'')
+     +'<div>For scale: <b>1 in '+fmtN(f.oneIn)+'</b> is about the chance of flipping a coin <b>'+heads.toFixed(1)+'</b> times and getting heads every time, or picking one particular second out of <b>'+secs.toFixed(1)+' years</b>.</div>';
+  }
+  $('linesPer').addEventListener('change',facts); facts();
+})();
+
+/* ---------- 3. draw machine ---------- */
+const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function secureInt(n){ const a=new Uint32Array(1); crypto.getRandomValues(a); return a[0]%n; }
+$('drawOnce').addEventListener('click',()=>{
+  const pool=[]; for(let n=1;n<=52;n++) pool.push(n); const draw=[];
+  for(let i=0;i<8;i++) draw.push(pool.splice(secureInt(pool.length),1)[0]);
+  const mains=draw.slice(0,7).sort((a,b)=>a-b), bonus=draw[7], mine=new Set(line());
+  const box=$('machine'); box.innerHTML=''; $('drawMsg').textContent='';
+  const items=mains.map(n=>({n,b:false})).concat([{n:bonus,b:true}]);
+  items.forEach((it,i)=>{
+    const s=document.createElement('span'); s.className='ball'+(it.b?' bonus':'')+(mine.has(it.n)?' mine':'')+(reduce?'':' pop'); s.textContent=it.n; s.style.animationDelay=(reduce?0:i*0.22)+'s';
+    if(it.b){ const plus=document.createElement('span'); plus.textContent='+'; plus.setAttribute('aria-hidden','true'); plus.style.color='var(--muted)'; plus.style.fontWeight='700'; box.appendChild(plus); }
+    box.appendChild(s);
+  });
+  box.setAttribute('aria-label','Random draw: '+mains.join(', ')+', bonus '+bonus);
+  const arr=line();
+  setTimeout(()=>{
+    if(arr.length<7){ $('drawMsg').textContent='A random draw. Pick a line above to see how it would have done.'; return; }
+    const m=mains.filter(n=>mine.has(n)).length, key=tierKey(m,mine.has(bonus));
+    $('drawMsg').textContent='Your line matched '+m+' of 7'+(mine.has(bonus)?' and the bonus':'')+(key?' ('+TIER_LABEL[key]+').':'. Not a prize this time, which is by far the most likely outcome.');
+  }, reduce?0:items.length*220+200);
+});
+let simRunning=false;
+$('simGo').addEventListener('click',async()=>{
+  const arr=line(); if(arr.length<7){ $('simOut').innerHTML='<div class="empty">Pick a line above first.</div>'; return; }
+  if(simRunning) return; simRunning=true; $('simGo').disabled=true;
+  const total=Number($('simN').value), markers=new Uint8Array(53); arr.forEach(n=>markers[n]=1);
+  const buf=new Int8Array(52); for(let i=0;i<52;i++) buf[i]=i+1;
+  const counts={}, rand=Math.random, prog=$('prog'); prog.hidden=false; prog.value=0;
+  const chunk=25000; let done=0;
+  while(done<total){ const n=Math.min(chunk,total-done); simBatch(markers,n,rand,counts,buf); done+=n; prog.value=done/total; await new Promise(r=>setTimeout(r,0)); }
+  prog.hidden=true;
+  const pr=tierProbs(52), years=total/104;
+  const rows=TIERS.map(k=>{ const got=counts[k]||0, exp=total*pr[k]; return '<tr><td>'+TIER_LABEL[k]+'</td><td>'+fmtN(got)+'</td><td>'+(exp<0.1?exp.toFixed(4):exp<10?exp.toFixed(2):fmtN(exp))+'</td></tr>'; }).join('');
+  $('simOut').innerHTML='<div class="verdict fair"><h3>'+fmtN(total)+' simulated draws, about '+(years>=100?fmtN(years):years.toFixed(0))+' years of Tuesdays and Fridays</h3><p>Your line, '+arr.join(' ')+', won the jackpot <b>'+fmtN(counts['7']||0)+'</b> time'+((counts['7']||0)===1?'':'s')+' (chance predicted about '+(total*pr['7']).toFixed(3)+'). The counts below land close to what the maths predicts, for any line you pick.</p></div><div class="tablewrap"><table><thead><tr><th>Prize level</th><th>Simulated</th><th>Chance predicted</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+  $('simGo').disabled=false; simRunning=false;
+});
+
+/* ---------- data ---------- */
+fetch('draws.csv',{cache:'no-store'}).then(r=>{ if(!r.ok) throw new Error(r.status); return r.text(); }).then(t=>{
+  DRAWS=parseCSV(t); if(!DRAWS.length) throw new Error('empty'); ready=true; renderTM();
+}).catch(()=>{ const m=$('loadMsg'); m.hidden=false; m.className='verdict'; m.textContent='The draw history couldn’t be loaded, so the time machine is unavailable. Open this page from its GitHub Pages address (ending in github.io). The odds explorer and draw machine still work.'; });
+changed();
+</script>
+</body>
+</html>
